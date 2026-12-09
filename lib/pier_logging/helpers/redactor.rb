@@ -16,6 +16,9 @@ module PierLogging
         /authorization/i
       ].freeze
       REDACT_REPLACE_BY = '*'.freeze
+      S3_PRESIGNED_QUERY = %r{https?://[^?"'\s]+\?\K[^"'\s]*X-Amz-[^"'\s]*}
+      REDACT_REPLACE_VALUES = [S3_PRESIGNED_QUERY].freeze
+      REDACT_VALUE_REPLACE_BY = '[FILTERED]'.freeze
 
       class << self
         def redact(obj, replace_keys = nil, replace_by = REDACT_REPLACE_BY)
@@ -24,6 +27,8 @@ module PierLogging
             redact_array(obj, replace_keys, replace_by)
           elsif obj.is_a?(Hash)
             redact_hash(obj, replace_keys, replace_by)
+          elsif obj.is_a?(String)
+            redact_string(obj)
           elsif obj.respond_to?(:to_hash)
             redact_hash(obj.to_hash, replace_keys, replace_by)
           else
@@ -35,6 +40,14 @@ module PierLogging
 
         def sensitive_keywords
             REDACT_REPLACE_KEYS + PierLogging.logger_configuration.sensitive_keywords
+        end
+
+        def sensitive_values
+          REDACT_REPLACE_VALUES + PierLogging.logger_configuration.sensitive_values
+        end
+
+        def redact_string(str)
+          sensitive_values.reduce(str) { |s, re| s.match?(re) ? s.gsub(re, REDACT_VALUE_REPLACE_BY) : s }
         end
 
         def redact_array(arr, replace_keys, replace_by = REDACT_REPLACE_BY)
@@ -51,6 +64,7 @@ module PierLogging
             else
               case v
               when Array then [k, redact_array(v, replace_keys, replace_by)]
+              when String then [k, redact_string(v)]
               else
                 [k, v]
               end

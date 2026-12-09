@@ -40,5 +40,118 @@ class PierLogging::Helpers::RedactorTest < Minitest::Test
         assert_equal "*", response[2][:password]
       end
     end
+
+    context "with S3 presigned links" do
+      setup do
+        @url = "https://bucket.s3.sa-east-1.amazonaws.com/inspections/1/front.jpg"
+        @link = "#{@url}?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIA%2F20261208%2Fsa-east-1%2Fs3%2Faws4_request" \
+                "&X-Amz-Date=20261208T185400Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=abc123"
+        @filtered = "#{@url}?[FILTERED]"
+      end
+
+      should "filter a link nested in a hash value" do
+        response = subject.redact({ data: { attributes: { public_url: @link } } })
+
+        assert_equal @filtered, response[:data][:attributes][:public_url]
+      end
+
+      should "filter a link nested in an array item" do
+        response = subject.redact([{ steps: [[@link]] }])
+
+        assert_equal @filtered, response[0][:steps][0][0]
+      end
+
+      should "keep scheme, host and path and replace only the query" do
+        http_link = "http://bucket.s3.amazonaws.com/a/b/1.jpg?X-Amz-Signature=abc123"
+
+        assert_equal @filtered, subject.redact(@link)
+        assert_equal "http://bucket.s3.amazonaws.com/a/b/1.jpg?[FILTERED]", subject.redact(http_link)
+      end
+
+      should "keep the text after the first quote, apostrophe or space" do
+        text = %(a "#{@link}", b '#{@link}', c #{@link} d)
+
+        assert_equal %(a "#{@filtered}", b '#{@filtered}', c #{@filtered} d), subject.redact(text)
+      end
+
+      should "filter the whole query when ampersands are escaped" do
+        escaped = "#{@url}?X-Amz-Algorithm=AWS4-HMAC-SHA256\\u0026X-Amz-Date=20261208T185400Z\\u0026X-Amz-Signature=abc123"
+        response = subject.redact(%({"public_url":"#{escaped}"}))
+
+        assert_equal %({"public_url":"#{@filtered}"}), response
+        refute_includes response, "X-Amz-Signature"
+      end
+
+      should "filter every link in the same string" do
+        other_link = "https://other.s3.amazonaws.com/x/2.png?X-Amz-Signature=def456"
+
+        assert_equal "#{@filtered} e https://other.s3.amazonaws.com/x/2.png?[FILTERED]",
+                     subject.redact("#{@link} e #{other_link}")
+      end
+
+      should "not change the objects it receives" do
+        string = "ver #{@link}"
+        hash = { public_url: @link.dup, nested: { public_urls: [@link.dup] } }
+        array = [@link.dup, { public_url: @link.dup }]
+
+        subject.redact(string)
+        subject.redact(hash)
+        subject.redact(array)
+
+        assert_equal "ver #{@link}", string
+        assert_equal({ public_url: @link, nested: { public_urls: [@link] } }, hash)
+        assert_equal [@link, { public_url: @link }], array
+      end
+
+      should "keep a url whose query has no X-Amz- parameter" do
+        url = "https://example.com/inspections?page=2&per_page=10"
+
+        assert_equal url, subject.redact(url)
+        assert_equal({ next: url }, subject.redact({ next: url }))
+      end
+
+      should "redact a sensitive key holding a link as a star" do
+        response = subject.redact({ sensitive_key: @link, password: @link })
+
+        assert_equal "*", response[:sensitive_key]
+        assert_equal "*", response[:password]
+      end
+
+      should "filter a PUT upload link" do
+        upload_link = "https://bucket.s3.sa-east-1.amazonaws.com/uploads/1.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256" \
+                      "&X-Amz-Credential=AKIA%2F20261208&X-Amz-Date=20261208T185400Z&X-Amz-Expires=900" \
+                      "&X-Amz-SignedHeaders=content-type%3Bhost&X-Amz-Signature=def456"
+
+        assert_equal "https://bucket.s3.sa-east-1.amazonaws.com/uploads/1.jpg?[FILTERED]",
+                     subject.redact({ upload_url: upload_link })[:upload_url]
+      end
+
+      should "keep values that are not strings, hashes or arrays" do
+        error = StandardError.new(@link)
+        values = [1, 1.5, :public_url, nil, true, error]
+
+        assert_equal values, subject.redact(values)
+        assert_same error, subject.redact(error)
+        assert_equal @link, error.message
+      end
+
+      should "filter a frozen string without error" do
+        frozen = "ver #{@link}".freeze
+
+        assert_equal "ver #{@filtered}", subject.redact(frozen)
+        assert_equal "ver #{@link}", frozen
+      end
+    end
+
+    context "with sensitive_values" do
+      setup do
+        PierLogging.logger_configuration.sensitive_values = [/segredo-\w+/]
+      end
+
+      should "replace each match with FILTERED" do
+        assert_equal "a [FILTERED] b [FILTERED]", subject.redact("a segredo-abc b segredo-xyz")
+        assert_equal({ note: "[FILTERED] ok" }, subject.redact({ note: "segredo-123 ok" }))
+      end
+    end
   end
 end
