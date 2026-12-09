@@ -28,11 +28,26 @@ Or install it yourself as:
 
 Use `PierLogging.configure_logger` block to configure general-purpose logs. Accepted configs are:
 
-| config    | Required | Type                      | Default                            |
-| --------- | --------:| -------------------------:| ----------------------------------:|
-| app_name  | true     | string                    | nil                                |
-| env       | true     | string                    | nil                                |
-| formatter | false    | `Ougai::Formatters::Base` | `PierLogging::Formatter::Json.new` |
+| config             | Required | Type                                 | Default                            |
+| ------------------ | --------:| ------------------------------------:| ----------------------------------:|
+| app_name           | true     | string                               | nil                                |
+| env                | true     | string                               | nil                                |
+| formatter          | false    | `Ougai::Formatters::Base`            | `PierLogging::Formatter::Json.new` |
+| sensitive_keywords | false    | array of symbols, strings or regexps | `[]` (added to `REDACT_REPLACE_KEYS` in redactor.rb) |
+| sensitive_values   | false    | array of symbols, strings or regexps | `[]` (added to `REDACT_REPLACE_VALUES` in redactor.rb) |
+
+The value of a key that matches `sensitive_keywords` is logged as `*`. Each part of a logged string that matches `sensitive_values` is logged as `[FILTERED]`. Both settings add to the values already registered.
+
+#### S3 presigned link filter
+
+Every `PierLogging::Logger` filters the query string of S3 presigned links (URLs whose query has an `X-Amz-` parameter) in messages, hash values, array items and request log bodies, with no configuration. Scheme, host and path are kept:
+
+```
+https://bucket.s3.sa-east-1.amazonaws.com/photos/1.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=...&X-Amz-Signature=...
+https://bucket.s3.sa-east-1.amazonaws.com/photos/1.jpg?[FILTERED]
+```
+
+The query ends at the first `"`, `'` or whitespace.
 
 ### Request logging
 
@@ -42,7 +57,6 @@ Use `PierLogging.configure_request_logger` block to configure request logs. Acce
 | ---------------- | --------:| ---------------:| ----------:|
 | enabled          | false    | boolean         | false      |
 | user_info_getter | true     | block (headers) | nil        |
-| sensitive_keywords | false | array of symbols, strings or regexps | `REDACT_REPLACE_KEYS` in request_logger.rb
 
 The block passed to `user_info_getter` receives the headers of the request so you can use your headers to define the username or role. 
 
