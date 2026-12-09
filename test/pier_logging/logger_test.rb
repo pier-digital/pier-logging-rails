@@ -74,6 +74,33 @@ class PierLogging::LoggerTest < Minitest::Test
         assert_equal expected, JSON.parse(out)["message"]
         refute_includes out, "X-Amz-"
       end
+
+      should "log a block message with the query filtered" do
+        out, _ = capture_io { subject.info { "Redirected to #{@link}" } }
+
+        assert_equal "Redirected to #{@url}?[FILTERED]", JSON.parse(out)["message"]
+        refute_includes out, "X-Amz-"
+      end
+
+      should "log child logger fields with the query filtered" do
+        out, _ = capture_io { subject.child(url: @link, password: "Gruyere").info("child") }
+        log = JSON.parse(out)
+
+        assert_equal "#{@url}?[FILTERED]", log["fields"]["url"]
+        assert_equal "*", log["fields"]["password"]
+        refute_includes out, "X-Amz-"
+      end
+
+      should "log with_fields with the query filtered" do
+        out, _ = capture_io do
+          subject.with_fields = { url: @link }
+          subject.info("with fields")
+        end
+
+        assert_equal "#{@url}?[FILTERED]", JSON.parse(out)["fields"]["url"]
+        assert_equal({ url: @link }, subject.with_fields)
+        refute_includes out, "X-Amz-"
+      end
     end
   end
 
