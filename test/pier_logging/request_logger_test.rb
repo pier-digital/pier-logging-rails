@@ -88,6 +88,19 @@ class PierLogging::RequestLoggerTest < Minitest::Test
         end
       end
     end
+
+    context "when the body has invalid bytes" do
+      should "still log the request line" do
+        link = "https://bucket.s3.sa-east-1.amazonaws.com/steps/1/front.jpg?X-Amz-Signature=abc123"
+        subject.log([@env_mock, 200, {"Content-Type" => "text/plain"}, ["caf\xE9 #{link}"], Time.now, Time.now])
+
+        log = JSON.parse(@output.string)
+        assert_equal "info", log["level"]
+        assert_equal "GET http://example.org/", log["message"]
+        assert_equal "caf� https://bucket.s3.sa-east-1.amazonaws.com/steps/1/front.jpg?[FILTERED]",
+                     log["fields"]["response"]["body"]
+      end
+    end
   end
 
   private

@@ -141,6 +141,20 @@ class PierLogging::Helpers::RedactorTest < Minitest::Test
         assert_equal "ver #{@filtered}", subject.redact(frozen)
         assert_equal "ver #{@link}", frozen
       end
+
+      should "not raise on invalid or incompatible encodings" do
+        PierLogging.logger_configuration.sensitive_values = [/sigilo-ção-\d+/]
+        invalid = "caf\xE9 #{@link}"
+        utf16 = "café #{@link}".encode("UTF-16LE")
+        binary = "café #{@link} sigilo-ção-1".b
+
+        assert_equal "caf� #{@filtered}", subject.redact(invalid)
+        assert_equal "café #{@filtered}", subject.redact(utf16)
+        assert_equal "café #{@filtered} [FILTERED]", subject.redact(binary)
+        assert_equal "caf\xE9 #{@link}".b, invalid.b
+        assert_equal Encoding::UTF_16LE, utf16.encoding
+        assert_equal Encoding::BINARY, binary.encoding
+      end
     end
 
     context "with sensitive_values" do

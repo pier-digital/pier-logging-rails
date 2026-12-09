@@ -47,7 +47,14 @@ module PierLogging
         end
 
         def redact_string(str)
-          sensitive_values.reduce(str) { |s, re| s.match?(re) ? s.gsub(re, REDACT_VALUE_REPLACE_BY) : s }
+          sensitive_values.reduce(utf8(str)) { |s, re| s.match?(re) ? s.gsub(re, REDACT_VALUE_REPLACE_BY) : s }
+        end
+
+        def utf8(str)
+          return str if str.ascii_only? || (str.encoding == Encoding::UTF_8 && str.valid_encoding?)
+          return str.dup.force_encoding(Encoding::UTF_8).scrub if [Encoding::UTF_8, Encoding::BINARY].include?(str.encoding)
+
+          str.encode(Encoding::UTF_8, invalid: :replace, undef: :replace)
         end
 
         def redact_array(arr, replace_keys, replace_by = REDACT_REPLACE_BY)
