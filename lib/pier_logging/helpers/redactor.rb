@@ -54,11 +54,15 @@ module PierLogging
 
         def filter_presigned_queries(str)
           str.gsub(TOKEN) do |token|
-            param = presigned_param_index(token)
+            next token unless token.include?(S3_PRESIGNED_MARKER)
+
+            # Byte offsets: character offsets on multibyte strings make each index call O(n).
+            bytes = token.b
+            param = presigned_param_index(bytes)
             next token unless param
 
-            query = QUERY_START.match(token)
-            token[0, query && query.begin(0) < param ? query.end(0) : param] + REDACT_VALUE_REPLACE_BY
+            query = QUERY_START.match(bytes)
+            token.byteslice(0, query && query.begin(0) < param ? query.end(0) : param) + REDACT_VALUE_REPLACE_BY
           end
         end
 

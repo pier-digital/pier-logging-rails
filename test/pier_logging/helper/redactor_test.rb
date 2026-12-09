@@ -226,6 +226,19 @@ class PierLogging::Helpers::RedactorTest < Minitest::Test
         assert_equal "#{prefix}?[FILTERED]", response
         assert_operator elapsed, :<, 1
       end
+
+      should "redact a 1 MB non-ASCII string without separators in under one second" do
+        encoded_query = "é" * 300_000 + "%" + "25" * 200_000 + "3F"
+        repeated_marker = "é" * 300_000 + "X-Amz-" * 70_000
+        started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        encoded_response = subject.redact("#{encoded_query}X-Amz-S=1")
+        marker_response = subject.redact(repeated_marker)
+        elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at
+
+        assert_equal "#{encoded_query}[FILTERED]", encoded_response
+        assert_equal repeated_marker, marker_response
+        assert_operator elapsed, :<, 1
+      end
     end
 
     context "with sensitive_values" do
