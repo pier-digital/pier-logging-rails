@@ -34,5 +34,11 @@ class PierLogging::LoggerConfigurationTest < Minitest::Test
       subject.sensitive_values = ["cnpj"]
       assert_equal [/cpf-\d+/, /cnpj/], subject.sensitive_values
     end
+
+    should 'not change the array it receives' do
+      values = ["cpf-\\d+", :cnpj]
+      subject.sensitive_values = values
+      assert_equal ["cpf-\\d+", :cnpj], values
+    end
   end
 end
