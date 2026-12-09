@@ -34,7 +34,7 @@ Use `PierLogging.configure_logger` block to configure general-purpose logs. Acce
 | env                | true     | string                               | nil                                |
 | formatter          | false    | `Ougai::Formatters::Base`            | `PierLogging::Formatter::Json.new` |
 | sensitive_keywords | false    | array of symbols, strings or regexps | `[]` (added to `REDACT_REPLACE_KEYS` in redactor.rb) |
-| sensitive_values   | false    | array of symbols, strings or regexps | `[]` (added to `REDACT_REPLACE_VALUES` in redactor.rb) |
+| sensitive_values   | false    | array of symbols, strings or regexps | `[]` (applied after the built-in S3 presigned link filter) |
 
 The value of a key that matches `sensitive_keywords` is logged as `*`. Each part of a logged string that matches `sensitive_values` is logged as `[FILTERED]`. Both settings add to the values already registered.
 
@@ -47,7 +47,7 @@ https://bucket.s3.sa-east-1.amazonaws.com/photos/1.jpg?X-Amz-Algorithm=AWS4-HMAC
 https://bucket.s3.sa-east-1.amazonaws.com/photos/1.jpg?[FILTERED]
 ```
 
-The query ends at the first `"`, `'` or whitespace.
+The filter works on each run of text between `"`, `'` or whitespace that contains `X-Amz-`: everything after the first `?` that comes before `X-Amz-` becomes `[FILTERED]`. Without such a `?`, the text from `X-Amz-` to the end of the run becomes `[FILTERED]`.
 
 ### Request logging
 

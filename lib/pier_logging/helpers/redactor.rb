@@ -16,8 +16,8 @@ module PierLogging
         /authorization/i
       ].freeze
       REDACT_REPLACE_BY = '*'.freeze
-      S3_PRESIGNED_QUERY = %r{https?://[^?"'\s]+\?\K[^"'\s]*X-Amz-[^"'\s]*}
-      REDACT_REPLACE_VALUES = [S3_PRESIGNED_QUERY].freeze
+      S3_PRESIGNED_MARKER = 'X-Amz-'.freeze
+      TOKEN = /[^"'\s]+/
       REDACT_VALUE_REPLACE_BY = '[FILTERED]'.freeze
 
       class << self
@@ -42,12 +42,22 @@ module PierLogging
             REDACT_REPLACE_KEYS + PierLogging.logger_configuration.sensitive_keywords
         end
 
-        def sensitive_values
-          REDACT_REPLACE_VALUES + PierLogging.logger_configuration.sensitive_values
+        def redact_string(str)
+          str = utf8(str)
+          str = filter_presigned_queries(str) if str.include?(S3_PRESIGNED_MARKER)
+          PierLogging.logger_configuration.sensitive_values.reduce(str) do |s, re|
+            s.match?(re) ? s.gsub(re, REDACT_VALUE_REPLACE_BY) : s
+          end
         end
 
-        def redact_string(str)
-          sensitive_values.reduce(utf8(str)) { |s, re| s.match?(re) ? s.gsub(re, REDACT_VALUE_REPLACE_BY) : s }
+        def filter_presigned_queries(str)
+          str.gsub(TOKEN) do |token|
+            marker = token.index(S3_PRESIGNED_MARKER)
+            next token unless marker
+
+            query = token.index('?')
+            token[0, query && query < marker ? query + 1 : marker] + REDACT_VALUE_REPLACE_BY
+          end
         end
 
         def utf8(str)

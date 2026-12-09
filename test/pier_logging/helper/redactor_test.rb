@@ -155,6 +155,16 @@ class PierLogging::Helpers::RedactorTest < Minitest::Test
         assert_equal Encoding::UTF_16LE, utf16.encoding
         assert_equal Encoding::BINARY, binary.encoding
       end
+
+      should "redact a 1 MB string without separators in under one second" do
+        prefix = "http://a/" * 116_509
+        started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        response = subject.redact("#{prefix}X-Amz-Signature=abc123")
+        elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at
+
+        assert_equal "#{prefix}[FILTERED]", response
+        assert_operator elapsed, :<, 1
+      end
     end
 
     context "with sensitive_values" do
