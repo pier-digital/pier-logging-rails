@@ -190,6 +190,21 @@ class PierLogging::Helpers::RedactorTest < Minitest::Test
         end
       end
 
+      should "filter a link used as a hash key" do
+        PierLogging.logger_configuration.sensitive_values = [/segredo-\w+/]
+        token_link = "#{@url}?X-Amz-Security-Token=abc999"
+        hash = { "thumbnails" => { @link => "200" }, token_link => "x", "segredo-123" => 1, 7 => "seven" }
+
+        response = subject.redact(hash)
+
+        assert_equal({ @filtered => "200" }, response["thumbnails"])
+        assert_equal "*", response[@filtered]
+        assert_equal 1, response["[FILTERED]"]
+        assert_equal "seven", response[7]
+        refute_includes response.to_s, "X-Amz-"
+        assert_equal({ @link => "200" }, hash["thumbnails"])
+      end
+
       should "redact a 1 MB string without separators in under one second" do
         prefix = "http://a/X-Amz-" * 69_906
         started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)

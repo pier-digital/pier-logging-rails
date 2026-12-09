@@ -87,6 +87,18 @@ class PierLogging::RequestLoggerTest < Minitest::Test
           refute_includes log, "X-Amz-"
         end
       end
+
+      should "log a link used as a key with the query filtered" do
+        link = "#{@host}/steps/1/thumb.jpg?#{@query}"
+        json = JSON.generate({ thumbnails: { link => "200" } })
+
+        client_body, log = call_app_returning([json.dup])
+
+        assert_equal({ "#{@host}/steps/1/thumb.jpg?[FILTERED]" => "200" },
+                     JSON.parse(log)["fields"]["response"]["body"]["thumbnails"])
+        refute_includes log, "X-Amz-"
+        assert_equal [json], client_body
+      end
     end
 
     context "when the body has invalid bytes" do

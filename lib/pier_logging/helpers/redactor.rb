@@ -88,14 +88,15 @@ module PierLogging
           hash.traverse do |k,v|
             key = utf8(k.to_s)
             should_redact = replace_keys.any?{ |regex| regex.match?(key) }
+            logged_key = k.is_a?(String) ? redact_string(k) : k
             if (should_redact)
-              [k, replace_by]
+              [logged_key, replace_by]
             else
               case v
-              when Array then [k, redact_array(v, replace_keys, replace_by)]
-              when String then [k, redact_string(v)]
+              when Array then [logged_key, redact_array(v, replace_keys, replace_by)]
+              when String then [logged_key, redact_string(v)]
               else
-                [k, v]
+                [logged_key, v]
               end
             end
           end
