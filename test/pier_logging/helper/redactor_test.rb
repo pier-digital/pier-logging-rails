@@ -156,6 +156,13 @@ class PierLogging::Helpers::RedactorTest < Minitest::Test
         assert_equal Encoding::BINARY, binary.encoding
       end
 
+      should "not raise on encodings without a converter to UTF-8" do
+        windows1258 = "caf\xE9 #{@link}".force_encoding("Windows-1258")
+
+        assert_equal "caf� #{@filtered}", subject.redact(windows1258)
+        assert_equal Encoding::Windows_1258, windows1258.encoding
+      end
+
       should "filter a url-encoded link" do
         encoded = "url=https%3A%2F%2Fb.s3.amazonaws.com%2Fa%2F1.jpg%3FX-Amz-Credential%3DAKIA%26X-Amz-Signature%3Dabc"
         response = subject.redact({ href: "http://example.org/callback?#{encoded}", query_string: encoded })

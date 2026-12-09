@@ -65,6 +65,8 @@ module PierLogging
           return str.dup.force_encoding(Encoding::UTF_8).scrub if [Encoding::UTF_8, Encoding::BINARY].include?(str.encoding)
 
           str.encode(Encoding::UTF_8, invalid: :replace, undef: :replace)
+        rescue Encoding::ConverterNotFoundError
+          str.b.force_encoding(Encoding::UTF_8).scrub
         end
 
         def redact_array(arr, replace_keys, replace_by = REDACT_REPLACE_BY)
