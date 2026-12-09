@@ -18,6 +18,8 @@ module PierLogging
       REDACT_REPLACE_BY = '*'.freeze
       S3_PRESIGNED_MARKER = 'X-Amz-'.freeze
       TOKEN = /[^"'\s]+/
+      QUERY_PARAM_DELIMITER = /(?:[?&]|%3F|%26|\\u0026)\z/i
+      QUERY_START = /\?|%3F/i
       REDACT_VALUE_REPLACE_BY = '[FILTERED]'.freeze
 
       class << self
@@ -52,11 +54,18 @@ module PierLogging
 
         def filter_presigned_queries(str)
           str.gsub(TOKEN) do |token|
-            marker = token.index(S3_PRESIGNED_MARKER)
-            next token unless marker
+            param = presigned_param_index(token)
+            next token unless param
 
-            query = token.index('?')
-            token[0, query && query < marker ? query + 1 : marker] + REDACT_VALUE_REPLACE_BY
+            query = QUERY_START.match(token)
+            token[0, query && query.begin(0) < param ? query.end(0) : param] + REDACT_VALUE_REPLACE_BY
+          end
+        end
+
+        def presigned_param_index(token)
+          position = -1
+          while (position = token.index(S3_PRESIGNED_MARKER, position + 1))
+            return position if QUERY_PARAM_DELIMITER.match?(token[[position - 6, 0].max...position])
           end
         end
 

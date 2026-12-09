@@ -179,13 +179,24 @@ class PierLogging::Helpers::RedactorTest < Minitest::Test
         assert_equal "HTTPS://BUCKET.S3.AMAZONAWS.COM/a/1.jpg?[FILTERED]", subject.redact(uppercase)
       end
 
+      should "keep X-Amz- outside a query parameter name" do
+        [
+          "https://example.com/X-Amz-docs?page=2",
+          "https://b.s3.amazonaws.com/docs/X-Amz-guide.pdf",
+          "https://example.com/search?q=X-Amz-Date",
+          "missing header X-Amz-Date in request"
+        ].each do |text|
+          assert_equal text, subject.redact(text)
+        end
+      end
+
       should "redact a 1 MB string without separators in under one second" do
-        prefix = "http://a/" * 116_509
+        prefix = "http://a/X-Amz-" * 69_906
         started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-        response = subject.redact("#{prefix}X-Amz-Signature=abc123")
+        response = subject.redact("#{prefix}?X-Amz-Signature=abc123")
         elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at
 
-        assert_equal "#{prefix}[FILTERED]", response
+        assert_equal "#{prefix}?[FILTERED]", response
         assert_operator elapsed, :<, 1
       end
     end
