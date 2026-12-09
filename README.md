@@ -36,7 +36,7 @@ Use `PierLogging.configure_logger` block to configure general-purpose logs. Acce
 | sensitive_keywords | false    | array of symbols, strings or regexps | `[]` (added to `REDACT_REPLACE_KEYS` in redactor.rb) |
 | sensitive_values   | false    | array of symbols, strings or regexps | `[]` (applied after the built-in S3 presigned link filter) |
 
-The value of a key that matches `sensitive_keywords` is logged as `*`. Each part of a logged string that matches `sensitive_values` is logged as `[FILTERED]`. Both settings add to the values already registered.
+The value of a key that matches `sensitive_keywords` is logged as `*`. Each part of a logged string that matches `sensitive_values` is logged as `[FILTERED]`. Both settings add to the values already registered. `sensitive_values` patterns run on every logged string and are the service's responsibility: avoid patterns with catastrophic backtracking (e.g. nested or adjacent unbounded quantifiers), because Ruby before 3.2 has no linear-time regex guarantee.
 
 #### S3 presigned link filter
 

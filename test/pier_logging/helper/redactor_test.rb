@@ -156,6 +156,22 @@ class PierLogging::Helpers::RedactorTest < Minitest::Test
         assert_equal Encoding::BINARY, binary.encoding
       end
 
+      should "filter a url-encoded link" do
+        encoded = "url=https%3A%2F%2Fb.s3.amazonaws.com%2Fa%2F1.jpg%3FX-Amz-Credential%3DAKIA%26X-Amz-Signature%3Dabc"
+        response = subject.redact({ href: "http://example.org/callback?#{encoded}", query_string: encoded })
+
+        assert_equal "url=https%3A%2F%2Fb.s3.amazonaws.com%2Fa%2F1.jpg%3F[FILTERED]", response[:query_string]
+        assert_equal "http://example.org/callback?[FILTERED]", response[:href]
+      end
+
+      should "filter links with escaped slashes or an uppercase scheme" do
+        escaped = '{"public_url":"https:\/\/bucket.s3.amazonaws.com\/a\/1.jpg?X-Amz-Signature=abc123"}'
+        uppercase = "HTTPS://BUCKET.S3.AMAZONAWS.COM/a/1.jpg?X-Amz-Signature=abc123"
+
+        assert_equal '{"public_url":"https:\/\/bucket.s3.amazonaws.com\/a\/1.jpg?[FILTERED]"}', subject.redact(escaped)
+        assert_equal "HTTPS://BUCKET.S3.AMAZONAWS.COM/a/1.jpg?[FILTERED]", subject.redact(uppercase)
+      end
+
       should "redact a 1 MB string without separators in under one second" do
         prefix = "http://a/" * 116_509
         started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
