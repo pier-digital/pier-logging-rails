@@ -75,7 +75,8 @@ module PierLogging
         def redact_hash(hash, replace_keys, replace_by = REDACT_REPLACE_BY)
           raise StandardError, 'Could not redact_hash for non-hash objects' unless hash.is_a? Hash
           hash.traverse do |k,v|
-            should_redact = replace_keys.any?{ |regex| k =~ regex }
+            key = utf8(k.to_s)
+            should_redact = replace_keys.any?{ |regex| regex.match?(key) }
             if (should_redact)
               [k, replace_by]
             else

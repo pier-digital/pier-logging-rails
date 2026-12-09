@@ -100,6 +100,18 @@ class PierLogging::RequestLoggerTest < Minitest::Test
         assert_equal "caf� https://bucket.s3.sa-east-1.amazonaws.com/steps/1/front.jpg?[FILTERED]",
                      log["fields"]["response"]["body"]
       end
+
+      should "still log the request line when a key has invalid bytes" do
+        link = "https://bucket.s3.sa-east-1.amazonaws.com/steps/1/front.jpg?X-Amz-Signature=abc123"
+        env = Rack::MockRequest.env_for("/", method: "POST", input: %({"caf\xE9":"#{link}"}))
+        subject.log([env, 200, {"Content-Type" => "application/json"}, ["{}"], Time.now, Time.now])
+
+        log = JSON.parse(@output.string.scrub)
+        assert_equal "info", log["level"]
+        assert_equal "POST http://example.org/", log["message"]
+        assert_equal ["https://bucket.s3.sa-east-1.amazonaws.com/steps/1/front.jpg?[FILTERED]"],
+                     log["fields"]["request"]["body"].values
+      end
     end
   end
 

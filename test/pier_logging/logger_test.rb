@@ -101,6 +101,27 @@ class PierLogging::LoggerTest < Minitest::Test
         assert_equal({ url: @link }, subject.with_fields)
         refute_includes out, "X-Amz-"
       end
+
+      should "log fields with non-string keys" do
+        key = Object.new
+        def key.=~(_other)
+          raise NoMethodError, "undefined method `=~' (removed in Ruby 3.2)"
+        end
+
+        def key.to_s
+          "custom"
+        end
+
+        out, _ = capture_io do
+          subject.with_fields = { 2 => "b" }
+          subject.child(1 => "a", key => @link).info("non-string keys")
+        end
+        fields = JSON.parse(out)["fields"]
+
+        assert_equal "a", fields["1"]
+        assert_equal "b", fields["2"]
+        assert_equal "#{@url}?[FILTERED]", fields["custom"]
+      end
     end
   end
 
