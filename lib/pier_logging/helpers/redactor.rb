@@ -18,8 +18,8 @@ module PierLogging
       REDACT_REPLACE_BY = '*'.freeze
       S3_PRESIGNED_MARKER = 'X-Amz-'.freeze
       TOKEN = /[^"'\s]+/
-      QUERY_PARAM_DELIMITER = /(?:[?&]|%3F|%26|\\u0026)\z/i
-      QUERY_START = /\?|%3F/i
+      QUERY_PARAM_DELIMITER = /(?:[?&]|\\u0026)\z/i
+      QUERY_START = /\?|%(?:25)*+3F/i
       REDACT_VALUE_REPLACE_BY = '[FILTERED]'.freeze
 
       class << self
@@ -65,8 +65,17 @@ module PierLogging
         def presigned_param_index(token)
           position = -1
           while (position = token.index(S3_PRESIGNED_MARKER, position + 1))
-            return position if QUERY_PARAM_DELIMITER.match?(token[[position - 6, 0].max...position])
+            return position if QUERY_PARAM_DELIMITER.match?(token[[position - 6, 0].max...position]) ||
+                               percent_encoded_delimiter_before?(token, position)
           end
+        end
+
+        def percent_encoded_delimiter_before?(token, position)
+          start = position - 2
+          return false unless start.positive? && %w[3F 26].include?(token[start, 2].upcase)
+
+          start -= 2 while start >= 3 && token[start - 2, 2] == '25'
+          token[start - 1] == '%'
         end
 
         def utf8(str)

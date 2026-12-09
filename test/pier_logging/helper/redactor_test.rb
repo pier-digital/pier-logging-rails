@@ -179,6 +179,18 @@ class PierLogging::Helpers::RedactorTest < Minitest::Test
         assert_equal "HTTPS://BUCKET.S3.AMAZONAWS.COM/a/1.jpg?[FILTERED]", subject.redact(uppercase)
       end
 
+      should "filter a link encoded more than once" do
+        jpg = "https://b.s3.amazonaws.com/a/1.jpg"
+        double = "#{jpg}%253FX-Amz-Algorithm%253DAWS4%2526X-Amz-Credential%253DAKIA%2526X-Amz-Signature%253Dabc999"
+        double_after_amp = "#{jpg}%253Fexpires%253D900%2526X-Amz-Signature%253Dabc999"
+        triple = "#{jpg}%25253fX-Amz-Algorithm%25253DAWS4%252526X-Amz-Signature%25253Dabc999"
+
+        assert_equal "url=#{jpg}%253F[FILTERED]", subject.redact("url=#{double}")
+        assert_equal "#{jpg}%253F[FILTERED]", subject.redact(double_after_amp)
+        assert_equal "#{jpg}%25253f[FILTERED]", subject.redact(triple)
+        assert_equal "http://app/cb?[FILTERED]", subject.redact("http://app/cb?next=#{double}")
+      end
+
       should "keep X-Amz- outside a query parameter name" do
         [
           "https://example.com/X-Amz-docs?page=2",

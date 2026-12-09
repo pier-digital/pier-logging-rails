@@ -47,7 +47,7 @@ https://bucket.s3.sa-east-1.amazonaws.com/photos/1.jpg?X-Amz-Algorithm=AWS4-HMAC
 https://bucket.s3.sa-east-1.amazonaws.com/photos/1.jpg?[FILTERED]
 ```
 
-The filter works on each run of text between `"`, `'` or whitespace that has an `X-Amz-` query parameter, that is, `X-Amz-` right after `?`, `&`, `%3F`, `%26` or `&`. Everything after the first `?` or `%3F` that comes before that parameter becomes `[FILTERED]`. Without such a `?` or `%3F`, the text from the parameter to the end of the run becomes `[FILTERED]`. `X-Amz-` elsewhere (in a path, in a parameter value or in plain text) is kept.
+The filter works on each run of text between `"`, `'` or whitespace that has an `X-Amz-` query parameter, that is, `X-Amz-` right after `?`, `&`, `%3F`, `%26` or `&`. `%3F` and `%26` may be encoded more than once (`%253F`, `%2526`, `%25253F`...). Everything after the first `?` or (encoded) `%3F` that comes before that parameter becomes `[FILTERED]`. Without such a `?` or `%3F`, the text from the parameter to the end of the run becomes `[FILTERED]`. `X-Amz-` elsewhere (in a path, in a parameter value or in plain text) is kept.
 
 `<<` writes straight to the log device and bypasses all redaction, by key and by value. `add` also bypasses it with ActiveSupport 7.0 or older, where `ActiveSupport::LoggerThreadSafeLevel#add` writes straight to the device; from ActiveSupport 7.1 on, `add` goes through the same redaction as `info`.
 
