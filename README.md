@@ -49,7 +49,7 @@ https://bucket.s3.sa-east-1.amazonaws.com/photos/1.jpg?[FILTERED]
 
 The filter works on each run of text between `"`, `'` or whitespace that contains `X-Amz-`: everything after the first `?` that comes before `X-Amz-` becomes `[FILTERED]`. Without such a `?`, the text from `X-Amz-` to the end of the run becomes `[FILTERED]`.
 
-`add` and `<<` write straight to the log device and bypass all redaction, by key and by value.
+`<<` writes straight to the log device and bypasses all redaction, by key and by value. `add` also bypasses it with ActiveSupport 7.0 or older, where `ActiveSupport::LoggerThreadSafeLevel#add` writes straight to the device; from ActiveSupport 7.1 on, `add` goes through the same redaction as `info`.
 
 ### Request logging
 
