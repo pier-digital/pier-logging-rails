@@ -13,12 +13,11 @@ module PierLogging
       PierLogging.logger_configuration.formatter
     end
 
-    def _log(severity, *args)
-      redacted_args = redact_data(args)
-      super(severity, *redacted_args)
-    end
-
     private
+
+    def write(severity, args, fields, hooks)
+      super(severity, redact_data(args), redact_data(fields), hooks)
+    end
 
     def redact_data(data)
       PierLogging::Helpers::Redactor.redact(data)

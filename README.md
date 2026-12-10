@@ -28,11 +28,28 @@ Or install it yourself as:
 
 Use `PierLogging.configure_logger` block to configure general-purpose logs. Accepted configs are:
 
-| config    | Required | Type                      | Default                            |
-| --------- | --------:| -------------------------:| ----------------------------------:|
-| app_name  | true     | string                    | nil                                |
-| env       | true     | string                    | nil                                |
-| formatter | false    | `Ougai::Formatters::Base` | `PierLogging::Formatter::Json.new` |
+| config             | Required | Type                                 | Default                            |
+| ------------------ | --------:| ------------------------------------:| ----------------------------------:|
+| app_name           | true     | string                               | nil                                |
+| env                | true     | string                               | nil                                |
+| formatter          | false    | `Ougai::Formatters::Base`            | `PierLogging::Formatter::Json.new` |
+| sensitive_keywords | false    | array of symbols, strings or regexps | `[]` (added to `REDACT_REPLACE_KEYS` in redactor.rb) |
+| sensitive_values   | false    | array of symbols, strings or regexps | `[]` (applied after the built-in S3 presigned link filter) |
+
+The value of a key that matches `sensitive_keywords` is logged as `*`. Each part of a logged string that matches `sensitive_values` is logged as `[FILTERED]`. Both settings add to the values already registered. `sensitive_values` patterns run on every logged string and are the service's responsibility: avoid patterns with catastrophic backtracking (e.g. nested or adjacent unbounded quantifiers), because Ruby before 3.2 has no linear-time regex guarantee.
+
+#### S3 presigned link filter
+
+`PierLogging::Logger` filters the query string of S3 presigned links (URLs whose query has an `X-Amz-` parameter), with no configuration. It covers logs written with `trace`, `debug`, `info`, `warn`, `error`, `fatal` and `unknown`: messages (block messages included), hash values, array items, `child` and `with_fields` fields, and request log bodies. Scheme, host and path are kept:
+
+```
+https://bucket.s3.sa-east-1.amazonaws.com/photos/1.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=...&X-Amz-Signature=...
+https://bucket.s3.sa-east-1.amazonaws.com/photos/1.jpg?[FILTERED]
+```
+
+The filter works on each run of text between `"`, `'` or whitespace that has an `X-Amz-` query parameter, that is, `X-Amz-` right after `?`, `&`, `%3F`, `%26` or `&`. `%3F` and `%26` may be encoded more than once (`%253F`, `%2526`, `%25253F`...). Everything after the first `?` or (encoded) `%3F` that comes before that parameter becomes `[FILTERED]`. Without such a `?` or `%3F`, the text from the parameter to the end of the run becomes `[FILTERED]`. `X-Amz-` elsewhere (in a path, in a parameter value or in plain text) is kept.
+
+`<<` writes straight to the log device and bypasses all redaction, by key and by value. `add` also bypasses it with ActiveSupport 7.0 or older, where `ActiveSupport::LoggerThreadSafeLevel#add` writes straight to the device; from ActiveSupport 7.1 on, `add` goes through the same redaction as `info`.
 
 ### Request logging
 
@@ -42,7 +59,6 @@ Use `PierLogging.configure_request_logger` block to configure request logs. Acce
 | ---------------- | --------:| ---------------:| ----------:|
 | enabled          | false    | boolean         | false      |
 | user_info_getter | true     | block (headers) | nil        |
-| sensitive_keywords | false | array of symbols, strings or regexps | `REDACT_REPLACE_KEYS` in request_logger.rb
 
 The block passed to `user_info_getter` receives the headers of the request so you can use your headers to define the username or role. 
 
