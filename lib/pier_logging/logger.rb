@@ -13,12 +13,16 @@ module PierLogging
       PierLogging.logger_configuration.formatter
     end
 
-    def _log(severity, *args)
-      redacted_args = redact_data(args)
-      super(severity, *redacted_args)
+    private
+
+    def write(severity, args, fields, hooks)
+      super(severity, args, redact_data(fields), hooks)
     end
 
-    private
+    # Redacts after Ougai serializes exceptions, so their messages are filtered too.
+    def to_item(args)
+      redact_data(super)
+    end
 
     def redact_data(data)
       PierLogging::Helpers::Redactor.redact(data)

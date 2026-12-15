@@ -30,13 +30,14 @@ module PierLogging
   end
 
   class LoggerConfiguration
-    attr_reader :app_name, :env, :formatter, :sensitive_keywords
+    attr_reader :app_name, :env, :formatter, :sensitive_keywords, :sensitive_values
 
     def initialize
       @app_name = nil
       @env = nil
       @formatter = Formatter::Json.new
       @sensitive_keywords = []
+      @sensitive_values = []
     end
 
     def app_name=(app_name)
@@ -63,6 +64,10 @@ module PierLogging
         end
       end
       @sensitive_keywords += keywords
+    end
+
+    def sensitive_values=(values)
+      @sensitive_values += values.map { |value| value.is_a?(Regexp) ? value : Regexp.new(value.to_s) }
     end
   end
 
