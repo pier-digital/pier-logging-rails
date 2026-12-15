@@ -21,7 +21,7 @@ jobs:
       if: steps.filter.outputs.version == 'true'
       uses: ruby/setup-ruby@v1
       with:
-        ruby-version: 2.7.1
+        ruby-version: 2.7.8
     - name: Get version
       if: steps.filter.outputs.version == 'true'
       id: new_version
