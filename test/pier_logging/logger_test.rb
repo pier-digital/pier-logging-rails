@@ -82,6 +82,20 @@ class PierLogging::LoggerTest < Minitest::Test
         refute_includes out, "X-Amz-"
       end
 
+      should "log an exception with the query filtered and keep its class and backtrace" do
+        ex = StandardError.new("bad URI: #{@link}")
+        ex.set_backtrace(["app.rb:1"])
+        out, _ = capture_io { subject.error(ex) }
+        log = JSON.parse(out)
+
+        assert_equal "bad URI: #{@url}?[FILTERED]", log["message"]
+        assert_equal(
+          { "name" => "StandardError", "message" => "bad URI: #{@url}?[FILTERED]", "stack" => "app.rb:1" },
+          log["fields"]["err"]
+        )
+        refute_includes out, "X-Amz-"
+      end
+
       should "log child logger fields with the query filtered" do
         out, _ = capture_io { subject.child(url: @link, password: "Gruyere").info("child") }
         log = JSON.parse(out)

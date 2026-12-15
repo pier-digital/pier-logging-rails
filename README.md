@@ -40,7 +40,7 @@ The value of a key that matches `sensitive_keywords` is logged as `*`. Each part
 
 #### S3 presigned link filter
 
-`PierLogging::Logger` filters the query string of S3 presigned links (URLs whose query has an `X-Amz-` parameter), with no configuration. It covers logs written with `trace`, `debug`, `info`, `warn`, `error`, `fatal` and `unknown`: messages (block messages included), hash values, array items, `child` and `with_fields` fields, and request log bodies. Scheme, host and path are kept:
+`PierLogging::Logger` filters the query string of S3 presigned links (URLs whose query has an `X-Amz-` parameter), with no configuration. It covers logs written with `trace`, `debug`, `info`, `warn`, `error`, `fatal` and `unknown`: messages (block messages included), messages and backtraces of logged exceptions, hash values, array items, `child` and `with_fields` fields, and request log bodies. Scheme, host and path are kept:
 
 ```
 https://bucket.s3.sa-east-1.amazonaws.com/photos/1.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=...&X-Amz-Signature=...

@@ -16,7 +16,12 @@ module PierLogging
     private
 
     def write(severity, args, fields, hooks)
-      super(severity, redact_data(args), redact_data(fields), hooks)
+      super(severity, args, redact_data(fields), hooks)
+    end
+
+    # Redacts after Ougai serializes exceptions, so their messages are filtered too.
+    def to_item(args)
+      redact_data(super)
     end
 
     def redact_data(data)
